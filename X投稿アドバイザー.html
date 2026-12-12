@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>X投稿アドバイザー</title>
+<style>
+  :root {
+    --bg-main: #0f1419;
+    --bg-card: #1e2732;
+    --bg-input: #1e2732;
+    --text-main: #e7e9ea;
+    --text-sub: #71767b;
+    --text-dark: #1a1a1a;
+    --accent: #1d9bf0;
+    --accent-hover: #1a8cd8;
+    --border: #38444d;
+    --good: #00ba7c;
+    --suggest: #ffd400;
+    --color-alpaca: #e6d5f0;
+    --color-modelink: #ffd8b0;
+    --color-mach3: #c5e0f5;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --padding-card: 14px;
+  }
+
+  body { 
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+    background: var(--bg-main); 
+    color: var(--text-main); 
+    margin: 0; 
+    padding: 16px; 
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  .caption { color: var(--text-sub); font-size: 0.85rem; margin-bottom: 16px; }
+  .layout { display: flex; gap: 16px; }
+  .left, .right { flex: 1; min-width: 0; }
+  textarea { 
+    width: 100%; 
+    background: var(--bg-input); 
+    border: 1px solid var(--border); 
+    border-radius: var(--radius-sm); 
+    color: var(--text-main); 
+    padding: 10px; 
+    font-size: 0.9rem; 
+    box-sizing: border-box; 
+    resize: vertical; 
+  }
+  button { 
+    background: var(--accent); 
+    color: white; 
+    border: none; 
+    padding: 10px 18px; 
+    border-radius: 9999px; 
+    font-weight: bold; 
+    cursor: pointer; 
+    margin-top: 8px; 
+  }
+  button:hover { background: var(--accent-hover); }
+  .card { 
+    background: var(--bg-card); 
+    border-radius: var(--radius); 
+    padding: var(--padding-card); 
+    margin-bottom: 14px; 
+  }
+  .account-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .regen-btn { 
+    background: var(--border); 
+    color: white; 
+    border: none; 
+    border-radius: 6px; 
+    padding: 4px 10px; 
+    font-size: 0.75rem; 
+    cursor: pointer; 
+  }
+  .regen-btn:hover { background: #4a5560; }
+  .reply-box { 
+    padding: 12px 12px 40px 12px; 
+    border-radius: var(--radius-sm); 
+    margin-bottom: 12px; 
+    white-space: pre-wrap; 
+    font-size: 0.9rem; 
+    line-height: 1.5; 
+    position: relative; 
+  }
+  .copy-btn { 
+    position: absolute; 
+    bottom: 8px; 
+    right: 8px; 
+    background: var(--accent); 
+    color: white; 
+    border: none; 
+    border-radius: 6px; 
+    padding: 6px 12px; 
+    font-size: 0.8rem; 
+    cursor: pointer; 
+    font-weight: bold;
+  }
+  .copy-btn:hover { background: var(--accent-hover); }
+  .alpaca { background: var(--color-alpaca); color: var(--text-dark); }
+  .modelink { background: var(--color-modelink); color: var(--text-dark); }
+  .mach3 { background: var(--color-mach3); color: var(--text-dark); }
+  .proposal { background: #15202b; padding: 12px; border-radius: var(--radius-sm); white-space: pre-wrap; }
+  .loading-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(15, 20, 25, 0.85);
+    z-index: 99999;
+    justify-content: center;
+    align-items: center;
+    color: #1d9bf0;
+    font-size: 1.5rem;
+    font-weight: bold;
+  }
+  .loading-overlay.active { 
+    display: flex !important; 
+  }
+  .good { color: var(--good); }
+  .suggest { color: var(--suggest); }
+  @media (max-width: 800px) { .layout { flex-direction: column; } }
+</style>
+</head>
+<body>
+<div class="loading-overlay" id="loadingOverlay">生成中...</div>
+<div class="container">
+  <h1>🐦 X投稿アドバイザー</h1>
+  <div class="caption">左：元テキスト・添削例・分析結果・推奨時間　／　右：引用RT返信例</div>
+
+  <div class="layout">
+    <div class="left">
+      <div class="card">
+        <h3>📝 元テキスト</h3>
+        <textarea id="postText" style="height:120px;" placeholder="投稿内容を入力"></textarea>
+        <button onclick="analyze()">分析する</button>
+      </div>
+
+      <div class="card result" id="proposalResult">
+        <h3>✨ 添削例（編集可）</h3>
+        <textarea id="proposalText" style="height:140px; width:100%;"></textarea>
+        <div style="margin-top:8px;">
+          <button onclick="copyProposal()">コピー</button>
+          <button onclick="resetProposal()" style="margin-left:8px; background:#38444d;">リセット</button>
+        </div>
+      </div>
+
+      <div class="card result" id="analysisResult">
+        <h3>📊 分析結果</h3>
+        <div id="goodPoints"></div>
+        <div id="suggestions"></div>
+        <div style="margin-top:10px;"><strong>簡易スコア：</strong><span id="score" style="font-size:1.2rem;font-weight:bold;"></span></div>
+      </div>
+
+      <div class="card result" id="timeResult">
+        <h3>⏰ 推奨投稿時間</h3>
+        <div style="background:var(--accent);color:white;padding:12px;border-radius:var(--radius-sm);">今夜 20:00〜22:00 がおすすめ</div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card result" id="repliesResult">
+        <h3>💬 引用RT用返信例</h3>
+        <div id="repliesContainer"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function analyze() {
+  const text = document.getElementById('postText').value.trim();
+  if (!text) { alert('投稿内容を入力してください'); return; }
+
+  document.getElementById('loadingOverlay').classList.add('active');
+  try {
+    const res = await fetch('https://x-advisor-backend.onrender.com/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    });
+    const data = await res.json();
+
+    if (data.error) {
+      alert(data.error);
+      return;
+    }
+
+    // 分析結果
+    const a = data.analysis;
+    document.getElementById('goodPoints').innerHTML = '<div class="good"><strong>✅ 良い点</strong><ul>' + a.good.map(g=>`<li>${g}</li>`).join('') + '</ul></div>';
+    document.getElementById('suggestions').innerHTML = '<div class="suggest"><strong>💡 改善提案</strong><ul>' + a.suggestions.map(s=>`<li>${s}</li>`).join('') + '</ul></div>';
+    document.getElementById('score').textContent = a.score + '点';
+    document.getElementById('proposalText').value = a.proposal;
+    window.originalProposal = a.proposal;
+
+    // 返信例（初回は各1案）
+    const replies = [
+      { name: "@alpacafe2017（あるぱか）", color: "alpaca", key: "alpacafe2017", texts: (data.replies.alpacafe2017 || []).map(t => t.replace(/^案[0-9]+[:：]?\s*/i, '').trim()) },
+      { name: "@724832scale（MODELINK）", color: "modelink", key: "724832scale", texts: (data.replies["724832scale"] || []).map(t => t.replace(/^案[0-9]+[:：]?\s*/i, '').trim()) },
+      { name: "@144scale3D（Mach3）", color: "mach3", key: "144scale3D", texts: (data.replies["144scale3D"] || []).map(t => t.replace(/^案[0-9]+[:：]?\s*/i, '').trim()) }
+    ];
+
+    let html = "";
+    replies.forEach((r, idx) => {
+      html += `<div style="margin-bottom:16px;" id="account-${idx}">
+        <div class="account-header">
+          <strong>${r.name}</strong>
+          <button class="regen-btn" onclick="regenerateAccount(${idx}, '${r.key}')">別提案（+2案）</button>
+        </div>`;
+      r.texts.forEach((t, i) => {
+        const id = `reply-${idx}-${i}`;
+        const cleaned = cleanText(t);
+        html += `<div style="margin-bottom:8px;"><div style="font-size:0.75rem; color:#8b98a5; margin-bottom:2px;">案${i+1}</div><div class="reply-box ${r.color}" id="${id}">${cleaned}<button class="copy-btn" onclick="copyReply('${id}')">コピー</button></div></div>`;
+      });
+      html += `</div>`;
+    });
+    document.getElementById('repliesContainer').innerHTML = html;
+    window.currentReplies = replies;
+    window.originalText = text;
+
+    document.querySelectorAll('.result').forEach(el => el.style.display = 'block');
+  } catch (e) {
+    alert('APIに接続できません。バックエンドが起動しているか確認してください。\n' + e.message);
+  } finally {
+    document.getElementById('loadingOverlay').classList.remove('active');
+  }
+}
+
+async function regenerateAccount(idx, accountKey) {
+  const text = window.originalText;
+  if (!text) return;
+  const overlay = document.getElementById('loadingOverlay');
+  if (overlay) overlay.classList.add('active');
+  try {
+    const res = await fetch('https://x-advisor-backend.onrender.com/regenerate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text, account: accountKey })
+    });
+    const data = await res.json();
+    const newTexts = (data.replies || []).map(cleanText);
+    const r = window.currentReplies[idx];
+    // 既存の文面を保持して追加
+    const existing = r.texts || [];
+    const allTexts = [...existing, ...newTexts.filter(t => t && t.trim())];
+    r.texts = allTexts;
+
+    const container = document.getElementById(`account-${idx}`);
+    let html = `<div class="account-header"><strong>${r.name}</strong><button class="regen-btn" onclick="regenerateAccount(${idx}, '${accountKey}')">別提案（+2案）</button></div>`;
+    allTexts.forEach((t, i) => {
+      const id = `reply-${idx}-${i}-${Date.now()}`;
+      const cleaned = cleanText(t);
+      html += `<div style="margin-bottom:8px;"><div style="font-size:0.75rem; color:#8b98a5; margin-bottom:2px;">案${i+1}</div><div class="reply-box ${r.color}" id="${id}">${cleaned}<button class="copy-btn" onclick="copyReply('${id}')">コピー</button></div></div>`;
+    });
+    container.innerHTML = html;
+  } catch (e) {
+    alert('再生成に失敗しました');
+  } finally {
+    const overlay = document.getElementById('loadingOverlay');
+    if (overlay) overlay.classList.remove('active');
+  }
+}
+
+function cleanText(t) {
+  if (!t) return '';
+  return t.replace(/^案\s*[0-9]+[:：.]?\s*/i, '')
+          .replace(/^[0-9]+[.)]\s*/, '')
+          .replace(/^案[0-9]+\s*/i, '')
+          .trim();
+}
+
+function copyReply(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let text = el.innerText.replace(/コピー$/, '').trim();
+  navigator.clipboard.writeText(text).then(() => alert('コピーしました'));
+}
+
+function resetProposal() {
+  if (window.originalProposal) {
+    document.getElementById('proposalText').value = window.originalProposal;
+  }
+}
+
+function copyProposal() {
+  navigator.clipboard.writeText(document.getElementById('proposalText').value)
+    .then(() => alert('添削例をコピーしました'));
+}
+</script>
+</body>
+</html>
